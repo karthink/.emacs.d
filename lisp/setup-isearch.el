@@ -114,6 +114,10 @@ With PREFIX arg, search in the previous window."
     "Regular expression that matches URLs.
 Copy of variable `browse-url-button-regexp'.")
 
+  (defvar my/search-occur-browse-url-regexps nil
+    "List of URL regexps to search for in buffers.")
+  (add-to-list 'my/search-occur-browse-url-regexps my/search-url-regexp)
+
   (autoload 'goto-address-mode "goto-addr")
 
 ;;;###autoload
@@ -153,15 +157,18 @@ Also see `my/search-occur-url'."
                        (propertize (concat after "…") 'face 'shadow))))))
       (save-excursion
         (goto-char (point-min))
-        (while (search-forward-regexp my/search-url-regexp nil t)
-          (push (cons (match-string-no-properties 0)
-                      (funcall context (match-beginning 0)))
-                match-data))
-        (goto-char (point-min))
         (while (setq match (text-property-search-forward 'shr-url nil nil))
           (push (cons (prop-match-value match)
                       (funcall context (prop-match-beginning match) 'shrp))
-                match-data)))
+                match-data))
+        (goto-char (point-min))
+        (when my/search-occur-browse-url-regexps
+          (dolist (url-re my/search-occur-browse-url-regexps)
+            (goto-char (point-min))
+            (while (search-forward-regexp url-re nil t)
+              (push (cons (match-string-no-properties 0)
+                          (funcall context (match-beginning 0)))
+                    match-data)))))
       (let* ((completion-extra-properties
               `(:annotation-function
                 ,(lambda (cand) (concat " " (cdr (assoc cand match-data))))))

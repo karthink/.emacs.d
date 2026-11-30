@@ -6,6 +6,9 @@
 (use-package beancount
   :ensure (:host github :repo "beancount/beancount-mode")
   :defer
+  :bind ( :map beancount-mode-map
+          ([remap forward-list] . beancount-goto-next-transaction)
+          ([remap backward-list] . beancount-goto-previous-transaction))
   :init
   (add-to-list 'popper-reference-buffers 'bean-query-mode)
   (setf (alist-get '(major-mode . bean-query-mode)

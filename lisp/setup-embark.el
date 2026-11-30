@@ -532,6 +532,8 @@ highlighting."
 ;; Embark integration for Org mode
 (use-package embark-org
   :after (org embark)
+  :bind ( :map embark-org-link-map
+          ("L" . podqueue-add))
   :config
   (define-advice embark-org-copy-as-markdown (:override (start end) gfm)
     (require 'ox)

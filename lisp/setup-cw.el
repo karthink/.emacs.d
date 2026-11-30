@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t; -*-
+
 (use-package cw
   :after consult
   :ensure (:host github :repo "karthink/consult-web-mini"

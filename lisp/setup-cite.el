@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t; -*-
+
 (use-package citar
   :ensure t
   :after latex

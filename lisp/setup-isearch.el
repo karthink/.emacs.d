@@ -1,4 +1,4 @@
-;;(require 'use-package nil t)
+;;  -*- lexical-binding: t; -*-
 (use-package isearch
   :diminish
   :config

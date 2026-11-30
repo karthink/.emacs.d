@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t; -*-
+
 ;; DONT
 (use-package anki-editor
   :disabled

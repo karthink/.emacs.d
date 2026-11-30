@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t; -*-
+
 (declare-function xref-make-prompt "xref" (summary location))
 (declare-function xref-make-file-location "xref" (file line column))
 

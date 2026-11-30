@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t; -*-
+
 (use-package julia-mode
   :ensure t
   :mode ("\\.jl\\'" . julia-mode)

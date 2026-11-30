@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t; -*-
+
 (use-package calc
   :bind (("C-x c" . calc)
          ("C-c e" . latex-math-from-calc)

@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t; -*-
+
 (use-package geiser
   :defer
   :if (> emacs-major-version 27)

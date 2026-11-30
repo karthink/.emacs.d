@@ -1,3 +1,5 @@
+;; -*- lexical-binding: t; -*-
+
 (use-package matlab
   :ensure (matlab-mode :repo "https://git.code.sf.net/p/matlab-emacs/src")
   :commands (matlab-shell matlab-mode)

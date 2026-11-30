@@ -385,6 +385,13 @@
 
   (gptel-make-gh-copilot "Copilot" :stream t)
 
+  (when (fboundp 'gptel-make-systemone)
+    (gptel-make-systemone "Typesafe"
+      :models '(jev-latest)
+      :host "api.typesafe.ai"
+      :endpoint "/v1/systemone"
+      :key #'gptel-api-key-from-auth-source))
+
   (defvar gptel--gpt4all
     (gptel-make-gpt4all
         "GPT4All"
@@ -503,127 +510,16 @@
 ;;----------------------------------------------------------------
 ;; ** gptel presets
 ;;----------------------------------------------------------------
-(use-package gptel
+(use-package gptel-preset-collection
+  :ensure ( :host github :repo "karthink/gptel-preset-collection"
+            :protocol ssh)
   :after gptel
   :config
-  (defvar gptel-include-preset--marker (make-marker))
-  (defun gptel-include-preset-capf ()
-    "Completion-at-point function for the \"@include\" preset.
-
-When point follows an \"@include\" trigger on the current line,
-this provides completion over buffer names and file names relative to
-`default-directory'.  Buffer/file names are inserted quoted."
-    (save-excursion
-      (when-let* ((p (point))
-                  (num (skip-chars-backward "^[:space:]\""))
-                  (prefix-pos
-                   (search-backward "@include" (line-beginning-position) t)))
-        (move-marker gptel-include-preset--marker (+ p num) (current-buffer))
-        (list (+ p num) p
-              ;; TODO: Add completion metadata/annotation support
-              (completion-table-merge #'internal-complete-buffer
-                                      #'read-file-name-internal)
-              :exclusive 'no
-              :exit-function
-              (lambda (str status)
-                (when (memq status '(finished))
-                  ;; We would prefer to use `completion-in-region--data' to
-                  ;; replace the match, but it's only populated by Emacs' default
-                  ;; completion system.
-                  ;; Handle offsets to accommodate existing "quotes"
-                  (let ((before (if (equal (char-before gptel-include-preset--marker) ?\")
-                                    1 0))
-                        (after  (if (equal (char-after) ?\") 1 0)))
-                    (delete-region (- gptel-include-preset--marker before)
-                                   (+ (point) after)))
-                  (move-marker gptel-include-preset--marker nil)
-                  ;; Insert quoted buffer/file name
-                  (insert (format "%S" (substring-no-properties str)))))))))
-
-  (advice-add 'gptel-preset-capf :after-until #'gptel-include-preset-capf)
-
-  (defun gptel-include-preset--parse-line (context)
-    "Parse file or buffer names after point."
-    (skip-syntax-forward " " (line-end-position))
-    (while-let ((_ (not (or (eolp) (eobp))))
-                (source (if (eq (char-after) ?\")
-                            (read (current-buffer))
-                          (prog1 (thing-at-point 'filename)
-                            (goto-char (match-end 0))))))
-      (skip-syntax-forward " " (line-end-position))
-      (cl-callf substring-no-properties source)
-      (cond
-       ((file-readable-p source)
-        (if (or (file-regular-p source)
-                (and (file-directory-p source)
-                     (or noninteractive
-                         (y-or-n-p
-                          (format "Include ALL files in directory \"%s\"? "
-                                  (file-name-as-directory source))))))
-            (push source gptel-annotate--sources)
-          (user-error "gptel-annotate request canceled")))
-       ((buffer-live-p (get-buffer source))
-        (push (get-buffer source) context))
-       (t (unless (or noninteractive
-                      (y-or-n-p
-                       (format "Cannot find source \"%s\" to @annotate, \
-continue with gptel request? " source)))
-            (user-error "gptel-annotate request aborted"))
-          (message "Ignoring @annotate %s, file not readable" source))))
-    context)
-
-  (gptel-make-preset 'lite
-    :description "MODEL: smallest possible"
-    :model '(:function
-             (lambda (model)
-               (pcase (type-of gptel-backend)
-                 ('gptel-gemini 'gemini-flash-lite-latest)
-                 ((or 'gptel-openai 'gptel-openai-responses 'gptel-openai-oauth)
-                  'gpt-5.4-nano)
-                 ('gptel-deepseek 'deepseek-v4-flash)
-                 ('gptel-anthropic 'claude-haiku-4.5)
-                 (_ (message "No small model found, using %s" model)
-                    model)))))
-
-  (gptel-make-preset 'nostream :description "No streaming" :stream nil)
-
-  (gptel-make-preset 'anki
-    :description "PROMPT: Create anki question in org-anki format"
-    :system 'anki)
-
-  ;;-------------------------------
-  ;; Presets for contextual actions
-  ;;-------------------------------
-  (gptel-make-preset 'json
-    :description "JIT only: use JSON schema following @json cookie"
-    :schema '(:eval (buffer-substring-no-properties
-                     (point) (point-max)))
-    :post (lambda () (delete-region (point) (point-max)))
-    :include-reasoning nil)
-
-  (gptel-make-preset 'include
-    :description "CONTEXT: Include the filename or buffer following @include"
-    :context `(:function ,#'gptel-include-preset--parse-line))
-
-  (defun my/gptel-windows-on-frame ()
-    "Return all windows on frame that aren't gptel chat buffers."
-    (delq (and-let* ((current-buf (window-buffer (selected-window)))
-                     ((buffer-local-value 'gptel-mode current-buf)))
-            (selected-window))
-          (window-list)))
-
-  (gptel-make-preset 'visible-buffers
-    :description "CONTEXT: Include the full text of all buffers visible in the frame."
-    :context
-    '(:eval (mapcar #'window-buffer (my/gptel-windows-on-frame))))
-
-  (gptel-make-preset 'visible-text
-    :description "CONTEXT: Include visible text from all windows in the frame."
-    :context
-    '(:eval (mapcar (lambda (win) ;; Create (<buffer> :bounds ((start . end)))
-                      `(,(window-buffer win)
-                        :bounds ((,(window-start win) . ,(window-end win)))))
-                    (my/gptel-windows-on-frame)))))
+  (gptel-make-preset 'jev
+    :description "JIT only: System One questions here"
+    :parents '(json)
+    :model 'jev-latest
+    :backend "Typesafe"))
 
 (use-package gptel-anthropic-oauth
   :unless IS-VIRT
@@ -702,30 +598,7 @@ ex: What is in this buffer? @buffer *scratch*"
                 (if (> arg 0)
                     (gptel--rewrite-next)
                   (gptel--rewrite-previous)))))
-  (gptel-make-preset 'gptel-rewrite
-    :description "Replace the prompt with the LLM's response."
-    :pre (lambda () (gptel--parse-list-and-insert
-                (list ""
-                      "What is the required change?  \
-I will generate only the final replacement.\n")))
-    :prompt-transform-functions
-    '(:prepend
-      (list
-       (lambda (fsm)
-         (let ((info (gptel-fsm-info fsm)))
-           (setf (gptel-fsm-handlers fsm) gptel--rewrite-handlers)
-           (plist-put info :callback #'gptel--rewrite-callback)
-           (plist-put
-            info :context
-            (with-current-buffer (plist-get info :buffer)
-              (let ((ov (or (cdr-safe (get-char-property-and-overlay (point) 'gptel-rewrite))
-                            (make-overlay
-                             (if (use-region-p) (region-beginning) (point-min))
-                             (if (use-region-p) (region-end) (point))
-                             nil t))))
-                (overlay-put ov 'evaporate t)
-                (cons ov (gptel--temp-buffer " *gptel-rewrite*")))))))))
-    :system gptel--rewrite-directive)
+
   (defun gptel--rewrite-inline-diff (&optional ovs)
     (interactive (list (gptel--rewrite-overlay-at)))
     (unless (require 'inline-diff nil t)

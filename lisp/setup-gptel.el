@@ -1130,7 +1130,7 @@ h2 code { font-family: inherit; font-size: inherit; font-weight: inherit; }
                           (cl-delete-if
                            (lambda (tool)
                              (string-match-p "darwin" (gptel-tool-name tool)))
-                           (mapcan #'gptel-get-tool tools)))))
+                           (mapcan (lambda (tool) (ensure-list (gptel-get-tool tool))) tools)))))
 
   (gptel-make-preset 'github-ro
     :description "TOOLS: Add GitHub MCP (minus darwin)"
@@ -1144,7 +1144,31 @@ h2 code { font-family: inherit; font-size: inherit; font-weight: inherit; }
                       (or
                        (string-match-p "\\(?:merge\\|push\\|update\\|add\\|create\\|fork\\)_"
                                        (gptel-tool-name tool))))
-                    (mapcan #'gptel-get-tool tools)))))
+                    (mapcan (lambda (tool) (ensure-list (gptel-get-tool tool))) tools)))))
+
+  (gptel-make-preset 'memory
+    :description "TOOLS: Add Mnemosyne tools"
+    :pre (lambda () (gptel-mcp-connect
+                '(("mnemosyne" . ("mnemosyne_remember" "mnemosyne_recall"
+                                  "mnemosyne_update" "mnemosyne_forget")))
+                'sync))
+    :tools '( :append ("mnemosyne_remember" "mnemosyne_recall"
+                       "mnemosyne_update" "mnemosyne_forget"))
+    :system '( :prepend "\n<memory_access>
+Persistent memory: these tools are backed by a local store shared across all my chats.
+
+- FIRST: before answering anything about my preferences, environment, past
+  projects, or prior decisions, call mnemosyne_recall with a short 3-8 word
+  keyword query (e.g. \"editor\", \"dotnix deployment\"). Never assume you know.
+- If recall returns nothing relevant, answer normally and don't mention memory.
+- When I state a durable fact, preference, decision, or correction, store it:
+  mnemosyne_remember with scope=\"global\", importance 0.3-0.9, veracity=\"stated\"
+  when I said it directly. No secrets, no one-off details.
+- To revise an evolved fact: recall it, then mnemosyne_update with the returned
+  id — never re-store as new. mnemosyne_forget (by id) when I say it's wrong
+  or obsolete.
+</memory_access>\n"))
+
   :defer
   :ensure (:host github :repo "lizqwerscott/mcp.el")
   :custom
@@ -1164,7 +1188,17 @@ h2 code { font-family: inherit; font-size: inherit; font-weight: inherit; }
       :command "mcp-server-filesystem"
       :args (,(expand-file-name "~/dotnix/")))
      ("deepwiki" :url "https://mcp.deepwiki.com/sse")
-     ("memory" :command "mcp-server-memory")
+     ("searxng"
+      :command "ssh"
+      :args ("opal" "SEARXNG_URL=http://127.0.0.1:8888" "searxng-mcp"))
+     ("mnemosyne"
+      :command "mnemosyne" :args ("mcp")
+      :env ( :MNEMOSYNE_POLYPHONIC_RECALL "1"
+             :MNEMOSYNE_LLM_ENABLED "false"
+             :MNEMOSYNE_DATA_DIR
+             ,(file-name-concat (xdg-data-home) "mnemosyne")
+             :MNEMOSYNE_FASTEMBED_CACHE_DIR
+             ,(file-name-concat (xdg-cache-home) "fastembed")))
      ("sequential-thinking"
       :command "uvx"
       :args ("--from" "git+https://github.com/arben-adm/mcp-sequential-thinking"
@@ -1188,9 +1222,21 @@ h2 code { font-family: inherit; font-size: inherit; font-weight: inherit; }
   (gptel-make-preset 'gptel-plan
     :pre #'gptel-agent-update
     :post (lambda () (gptel-preset 'gptel-plan #'set-local)))
+  (gptel-make-preset 'date
+    :description "Inject the date into the system prompt"
+    :system `(:function
+              (lambda (sys)
+                (concat (format-time-string "%nToday's date is %a, %F%n")
+                        sys))))
+  (gptel-make-preset 'agent
+    :description "Agent preset with extras"
+    :parents '(gptel-agent memory date))
+  (gptel-make-preset 'plan
+    :description "Planning preset with extras"
+    :parents '(gptel-plan memory date))
   (gptel-make-preset 'skill
     :description "TOOLS: Add skill-reading tool"
-    :pre (lambda () (require 'gptel-agent-tools))
+    :pre (lambda () (require 'gptel-agent))
     :tools '(:append ("Skill"))
     :system '(:function
               (lambda (sys)
@@ -1199,9 +1245,7 @@ h2 code { font-family: inherit; font-size: inherit; font-weight: inherit; }
   (gptel-make-preset 'web
     :description "TOOLS: Add basic web search tools"
     :pre (lambda () (require 'gptel-agent-tools))
-    :tools '(:append ("WebSearch" "WebFetch" "YouTube"))
-    ;; :system '(:append "\n\nUse the provided tools to search the web for up-to-date information.")
-    )
+    :tools '(:append ("WebSearch" "WebFetch")))
   (gptel-make-preset 'files
     :pre (lambda () (require 'gptel-agent-tools))
     :description "TOOLS: Add file read/write"
@@ -1209,7 +1253,7 @@ h2 code { font-family: inherit; font-size: inherit; font-weight: inherit; }
   (gptel-make-preset 'files-ro
     :pre (lambda () (require 'gptel-agent-tools))
     :description "TOOLS: Add file read-only"
-    :tools '(:append ("Read" "Glob")))
+    :tools '(:append ("Read" "Glob" "Grep")))
   (gptel-make-preset 'shell
     :pre (lambda () (require 'gptel-agent-tools))
     :description "TOOLS: Add Bash eval"
@@ -1284,7 +1328,8 @@ Edit freely."
   (setf (gptel-tool-confirm (gptel-get-tool "Edit"))
         #'my/gptel-agent-edit-or-insert-confirm
         (gptel-tool-confirm (gptel-get-tool "Insert"))
-        #'my/gptel-agent-edit-or-insert-confirm))
+        #'my/gptel-agent-edit-or-insert-confirm
+        (gptel-tool-confirm (gptel-get-tool "Agent")) nil))
 
 (provide 'setup-gptel)
 

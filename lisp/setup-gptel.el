@@ -17,7 +17,7 @@
          ("C-c <return>" . gptel-send)
          ("C-c j" . gptel-menu)
          ("C-c M-j" . gptel)
-         ("C-c C-g" . gptel-abort)
+         ("C-c C-M-g" . gptel-abort)
          ("C-c SPC" . my/gptel-easy-page)
          :map gptel-mode-map
          ("C-c C-x t" . gptel-set-topic)
@@ -221,12 +221,12 @@
 ;; * gptel LLM backends
 ;;---------------------------------------------------------
 (use-package gptel
-  :unless IS-VIRT
+  :unless (or IS-VIRT IS-MAC)
   :after gptel
   :bind ( :map embark-url-map
           ("?" . gptel-kagi-summarize))
   :config
-  (gptel-make-openai "ChatGPT"
+  (gptel-make-openai-responses "OpenAI"
     :stream t
     :key #'gptel-api-key-from-auth-source)
   (gptel-make-openai "Groq"
@@ -238,39 +238,31 @@
                deepseek-r1-distill-llama-70b gemma-7b-it
                llama-3.3-70b-versatile llama-3.1-8b-instant))
 
-  (let ((meta '( :context-window 128
-                 :capabilities (json tool reasoning))))
-    (gptel-make-openai "zai"
+  (let ((meta '(:context-window 128 :capabilities (json tool reasoning)))
+        (metanew '(:context-window 200 :capabilities (json tool reasoning))))
+    (gptel-make-deepseek "zai"
       :stream t
       :host "api.z.ai"
       :endpoint "/api/coding/paas/v4/chat/completions"
       :key #'gptel-api-key-from-auth-source
       :models
-      `(( glm-5.2            :input-cost 0.6 :output-cost 2.2
-          :context-window 200
-          :capabilities (json tool reasoning))
-        ( glm-4.7            :input-cost 0.6 :output-cost 2.2
-          :context-window 200
-          :capabilities (json tool reasoning))
-        ( glm-4.7-flashx     :input-cost 0.6 :output-cost 2.2
-          :context-window 200
-          :capabilities (json tool reasoning))
-        ( glm-4.7-flash       :input-cost 0.6 :output-cost 2.2
-          :context-window 200
-          :capabilities (json tool reasoning))
-        ( glm-4.6            :input-cost 0.6 :output-cost 2.2
-          :context-window 200
-          :capabilities (json tool reasoning))
-        (glm-4.5             :input-cost 0.6 :output-cost 2.2 ,@meta)
-        (glm-4.5-x           :input-cost 2.2 :output-cost 8.9 ,@meta)
+      `((glm-5.3-flash       :input-cost 0.15 :output-cost 0.5 ,@metanew :context-window 1000)
+        (glm-5.4             :input-cost 0.15 :output-cost 0.5 ,@metanew :context-window 1000)
+        (glm-5.3             :input-cost 1.4 :output-cost 4.4 ,@metanew :context-window 1000)
+        (glm-5.2             :input-cost 1.4 :output-cost 4.4 ,@metanew :context-window 1000)
+        (glm-5.1             :input-cost 1.4 :output-cost 4.4 ,@metanew)
+        (glm-5               :input-cost 1.0 :output-cost 3.2 ,@metanew)
+        (glm-5-turbo         :input-cost 1.2 :output-cost 4.0 ,@metanew)
         (glm-4.5-air         :input-cost 0.2 :output-cost 1.1 ,@meta)
-        (glm-4.5-air-x       :input-cost 1.1 :output-cost 4.5 ,@meta)
-        (glm-4-32b-0414-128k :input-cost 0.1 :output-cost 0.1 ,@meta)
-        ( glm-4.5v           :input-cost 0.6 :output-cost 1.8
-          :capabilities (media)
-          :mime-types ("image/jpeg" "image/png"
-                       "application/pdf" "image/gif"))
-        glm-4.5-flash)))
+        (glm-4.7-flash       :input-cost 0.0 :output-cost 0.0 ,@metanew)
+        (glm-4.7             :input-cost 0.6 :output-cost 2.2 ,@metanew)
+        ;; (glm-4.7-flashx      :input-cost 0.07 :output-cost 0.4 ,@metanew)
+        (glm-4.6             :input-cost 0.6 :output-cost 2.2 ,@metanew)
+        (glm-4.5             :input-cost 0.6 :output-cost 2.2 ,@meta)
+        ;; (glm-4.5-x           :input-cost 2.2 :output-cost 8.9 ,@meta)
+        ;; (glm-4.5-air-x       :input-cost 1.1 :output-cost 4.5 ,@meta)
+        ;; (glm-4-32b-0414-128k :input-cost 0.1 :output-cost 0.1 ,@meta)
+        (glm-4.5-flash       :input-cost 0.0 :output-cost 0.0 ,@metanew))))
 
   (gptel-make-xai "xai"
     :stream t
@@ -364,10 +356,12 @@
 
   (defvar gptel--gemini
     (gptel-make-gemini "Gemini"
-      :key (lambda ()
-             (auth-source-pass-get
-              'secret
-              "api/generativelanguage.googleapis.com/work"))
+      :key (let ((key))
+             (lambda ()
+               (or key (setq key
+                             (auth-source-pass-get
+                              'secret
+                              "api/generativelanguage.googleapis.com/personal")))))
       :stream t))
 
   (with-eval-after-load 'gptel-ollama
@@ -399,8 +393,8 @@
       :host "localhost:4891"
       :models '(mistral-7b-openorca.Q4_0.gguf)))
 
-  (setq-default gptel-model 'deepseek-chat
-                gptel-backend (gptel-get-backend "Deepseek"))
+  (setq-default gptel-model 'glm-5.3-flash
+                gptel-backend (gptel-get-backend "zai"))
 
   (defun gptel-kagi-summarize (url)
     (interactive "sSummarize url: ")
@@ -430,10 +424,11 @@
   (gptel-make-preset 'default
     :description "DEFAULT: my settings for gptel"
     :system 'default
-    :backend "Deepseek"
-    :model 'deepseek-chat
+    :backend "zai"
+    :model 'glm-5.3-flash
     :tools nil :temperature nil :stream t
-    :include-reasoning 'ignore)
+    :include-reasoning 'ignore
+    :request-params nil)
 
   (gptel-make-preset 'gemini
     :description "MODEL: gemini-pro"
@@ -444,6 +439,58 @@
     :description "MODEL: gemini-flash"
     :model 'gemini-flash-latest
     :backend "Gemini")
+
+  (gptel-make-preset 'sonnet
+    :description "MODEL: Sonnet 5.5"
+    :backend "Claude"
+    :model 'claude-sonnet-5-5
+    :include-reasoning nil)
+
+  (gptel-make-preset 'haiku
+    :description "MODEL: Haiku 5.5"
+    :backend "Claude"
+    :model 'claude-haiku-5-5
+    :include-reasoning nil)
+
+  (gptel-make-preset 'oai
+    :description "MODEL: GPT-*, follow up with version (like 5.4, luna, sol)"
+    :backend "OpenAI"
+    :model
+    '(:eval
+      (let ((models (gptel-backend-models (gptel-get-backend "OpenAI"))))
+        (skip-chars-forward " \t\n")
+        (if-let* ((token (ignore-errors (read (current-buffer))))
+                  (word (if (numberp token) (number-to-string token)
+                          (symbol-name token))))
+            (if-let* ((proposed-sym
+                       (or (intern-soft
+                            (concat "gpt-" (symbol-name word)))
+                           (intern-soft
+                            (concat "gpt-5.6-" (symbol-name word)))))
+                      (proposed (symbol-name proposed-sym))
+                      ((memq proposed-sym models)))
+                proposed-sym
+              ;; (message "Model %s not found, using %s" proposed (car models))
+              (car models))
+          (car models)))))
+
+  (gptel-make-preset 'glm
+    :description "MODEL: GLM, follow up with version (like 4.7-flash, 5.1, 5.2)"
+    :backend "zai"
+    :model
+    '(:eval
+      (let ((models (gptel-backend-models (gptel-get-backend "zai"))))
+        (skip-chars-forward " \t")
+        (if-let* ((token (ignore-errors (read (current-buffer))))
+                  (word (if (numberp token) (number-to-string token)
+                          (symbol-name token))))
+            (if-let* ((proposed (concat "glm-" word))
+                      (proposed-sym (intern-soft (concat "glm-" word)))
+                      ((memq proposed-sym models)))
+                proposed-sym
+              (message "Model %s not found, using %s" proposed (car models))
+              (car models))
+          (car models)))))
 
   (gptel-make-preset 'sonar
     :description "MODEL: Sonar, follow up with gen, pro, research, or reasoning"
@@ -463,6 +510,19 @@
            (t 'sonar)))))
     :stream nil :tools nil :temperature 0.66)
 
+  (gptel-make-preset 'lite
+    :description "MODEL: smallest possible"
+    :model '(:function
+             (lambda (model)
+               (pcase (type-of gptel-backend)
+                 ('gptel-gemini 'gemini-flash-lite-latest)
+                 ((or 'gptel-openai 'gptel-openai-responses) 'gpt-5.4-nano)
+                 ('gptel-openai-oauth 'gpt-5.6-luna)
+                 ('gptel-deepseek 'deepseek-v4-flash)
+                 ('gptel-anthropic 'claude-haiku-4.5)
+                 (_ (message "No small model found, using %s" model)
+                    model)))))
+
   ;;------------------------------------
   ;; Presets for system prompts + models
   ;;------------------------------------
@@ -471,6 +531,13 @@
     :description "PROMPT: Claude Sonnet, with context, generates only code"
     :backend "Claude" :model 'claude-sonnet-4-5-20250929 :system 'programmer
     :tools nil :stream t :temperature nil :max-tokens nil :use-context 'system
+    :include-reasoning nil)
+
+  (gptel-make-preset 'translate
+    :description "Translation from auto-detected language"
+    :backend "Gemini" :model 'gemini-flash-lite-latest
+    :system "Translate text or text in the provided image(s) to English.
+Return only the translation, without any comments or notes."
     :include-reasoning nil)
 
   (gptel-make-preset 'cliwhiz
@@ -482,9 +549,15 @@
     :description "PROMPT: Get Claude Sonnet to teach using hints"
     :system 'tutor
     :backend "Claude"
-    :model 'claude-sonnet-4-5-20250929
-    :tools nil :temperature 0.7
+    :model 'claude-sonnet-5-5
+    :tools nil :temperature nil
+    :include-reasoning "*gptel-reasoning*"
+    :request-params nil
     :max-tokens 600)
+
+  (gptel-make-preset 'anki
+    :description "PROMPT: Create anki question in org-anki format"
+    :system 'anki)
 
   (gptel-make-preset 'explain
     :description "PROMPT: Claude Sonnet, explain the prompt text"
@@ -522,64 +595,28 @@
     :backend "Typesafe"))
 
 (use-package gptel-anthropic-oauth
-  :unless IS-VIRT
+  :unless (or IS-VIRT IS-MAC)
   :disabled
   :after (gptel-anthropic)
   :config
-  (gptel-make-anthropic-oauth "ClaudeOauth" :stream t)
+  (gptel-make-anthropic-oauth "ClaudeOauth" :stream t))
 
-  (gptel-make-preset 'sonnet
-    :description "MODEL: Sonnet 4.5"
-    :backend "ClaudeOauth"
-    :model 'claude-sonnet-4-20250514
-    :include-reasoning nil)
-
-  (gptel-make-preset 'haiku
-    :description "MODEL: Haiku 4.5"
-    :backend "ClaudeOauth"
-    :model 'claude-haiku-4-5-20251001
-    :include-reasoning nil))
-
+;; ** gptel slash commands
+;;---------------------------------------------------------
 (use-package gptel
   :disabled
   :defer
   :config
-  (gptel-make-preset 'buffer
-    :description "JIT only: include a buffer following the @buffer cookie
-
-ex: What is in this buffer? @buffer *scratch*"
-    :post (lambda ()
-            (let ((buf-name (string-trim
-                             (buffer-substring-no-properties
-                              (point) (line-end-position)))))
-              (if (not (buffer-live-p (get-buffer buf-name)))
-                  (message "Buffer \"%s\" not live, ignoring @buffer preset"
-                           buf-name)
-                (delete-region (point) (line-end-position))
-                (insert (format "\nIn buffer `%s`:\n\n```\n" buf-name))
-                (insert-buffer-substring-no-properties buf-name)
-                (insert "\n```\n")))))
-
-  (gptel-make-preset 'file
-    :description "JIT only: include a file following the @file cookie"
-    :post
-    (lambda ()
-      (let ((file-name (string-trim
-                        (buffer-substring-no-properties
-                         (point) (line-end-position)))))
-        (cond
-         ((file-directory-p file-name)
-          (insert (format "\nFiles in directory `%s`:\n\n```\n" file-name))
-          (dolist (f (directory-files-recursively file-name "." t t))
-            (when (file-readable-p f) (insert f "\n")))
-          (insert "```\n"))
-         ((file-readable-p file-name)
-          (insert "\n")
-          (gptel--insert-file-string file-name))
-         (t (message "File \"%s\" not readable, ignoring @file preset"
-                     file-name)))
-        (delete-region (point) (line-end-position))))))
-
+  (define-abbrev-table 'gptel-slash-commands nil
+    "Slash commands as abbrevs for gptel"
+    :regexp "/\\([[:word:]-]+\\)")
+  (define-abbrev gptel-slash-commands
+    "memorize"
+    "Add a /short/ summary of everything you did in this session to memory"
+    nil
+    :enable-function (lambda () (memq (gptel-get-tool "mnemosyne_remember") gptel-tools)))
+  (setf (alist-get 'gptel-mode abbrev-minor-mode-table-alist)
+        (list gptel-slash-commands)))
 ;;================================================================
 ;; * gptel addons and other integration
 ;;================================================================
@@ -737,21 +774,58 @@ Do not repeat any of the BEFORE or AFTER code." lang lang lang)
   (advice-add 'gptel-preset-capf :after-until #'gptel-annotate-preset-capf))
 
 ;;----------------------------------------------------------------
-;; ** flymake-gptel
+;; ** Voice preset
 ;;----------------------------------------------------------------
-(use-package flymake-gptel
-  :unless IS-VIRT
-  :ensure (:host github :protocol ssh
-                 :repo "karthink/flymake-gptel")
-  :bind (:map flymake-gptel-repeat-map
-         ("SPC" . flymake-gptel-accept-and-next))
+(use-package gptel
+  :when (fboundp 'whisper-run)
+  :after gptel
   :config
-  (put 'flymake-gptel-accept-and-next
-       'repeat-map 'flymake-gptel-repeat-map)
-  (defun flymake-gptel-accept-and-next ()
-    (interactive)
-    (flymake-gptel-accept (point))
-    (flymake-gptel-next)))
+  (defvar-local my/gptel-voice-cleanup-marker nil)
+
+  (defun my/gptel-voice-cleanup (callback fsm)
+    (let* ((orig-pos (plist-get (gptel-fsm-info fsm) :position))
+           ;; other prompt transforms might move point
+           (pos (or my/gptel-voice-cleanup-marker (point-marker))))
+      (gptel-with-preset
+          '(:parents (default oai lite) :include-reasoning nil)
+        (gptel-request (buffer-substring-no-properties pos (point-max))
+          :system "You are provided the output text of machine-transcription.  Clean it up and format it:
+- get rid of filler words
+- fix the punctuation
+- guess technical words from the context.
+- Use \"[sic]\" if you cannot decipher some words with confidence.
+- Retain any terms that start with @, like @foo.  @foo is never a transcription artifact.
+
+Return ONLY the cleaned-up text, with no additional prompts, notes or comments."
+          :stream nil
+          :callback
+          (lambda (resp info)
+            (with-current-buffer (marker-buffer pos)
+              (pcase resp
+                ((pred stringp)
+                 ;; replace in prompt transform buffer
+                 (delete-region my/gptel-voice-cleanup-marker (point-max))
+                 (insert resp)
+                 (when (buffer-live-p (marker-buffer orig-pos))
+                   ;; replace in request buffer
+                   (with-current-buffer (marker-buffer orig-pos)
+                     (goto-char orig-pos)
+                     (when (search-backward "@voice" nil t)
+                       (run-at-time
+                        0 nil
+                        (lambda (from) (pulse-momentary-highlight-region from orig-pos))
+                        (point))
+                       (delete-region (point) orig-pos)
+                       (insert-before-markers resp))))
+                 (funcall callback))
+                ('nil
+                 (message "Voice cleanup error: %S" (plist-get info :error))
+                 (warn "Voice cleanup failed!  Sending prompt as-is")
+                 (funcall callback)))))))))
+
+  (gptel-make-preset 'voice
+    :pre (lambda () (setq my/gptel-voice-cleanup-marker (point-marker)))
+    :prompt-transform-functions (list #'my/gptel-voice-cleanup)))
 
 ;;----------------------------------------------------------------
 ;; ** Project-specific chat file
@@ -826,8 +900,8 @@ Do not repeat any of the BEFORE or AFTER code." lang lang lang)
                      (expand-file-name
                       "commit-summary.txt" user-emacs-directory))
                     (buffer-string)))
-    :backend "Gemini"
-    :model 'gemini-flash-lite-latest
+    :backend "OpenAI"
+    :model 'gpt-6-luna
     :include-reasoning nil
     :tools nil)
   (defun my/gptel-commit-summary ()

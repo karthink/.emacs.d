@@ -733,7 +733,13 @@ Do not repeat any of the BEFORE or AFTER code." lang lang lang)
   :ensure ( :host github :repo "karthink/gptel-inline"
             :protocol ssh)
   :commands gptel-inline
-  :bind (("C-c i" . gptel-inline)))
+  :bind (("C-c i" . gptel-inline))
+  :config
+  (setq gptel-inline-display-buffer-action
+        `((display-buffer-reuse-window
+           display-buffer-pop-up-window
+           display-buffer-use-some-window)
+          (body-function . ,#'select-window))))
 
 ;;----------------------------------------------------------------
 ;; ** gptel-annotate: Plumb responses as flymake annotations

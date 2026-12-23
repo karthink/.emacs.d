@@ -144,16 +144,15 @@
                    (load-library "pulse")
                    (when (string-suffix-p "server" server-name)
                      (let ((after-init-time (current-time)))
-                       (dolist (lib '("org" "ob" "ox" "ol" "org-roam"
+                       (dolist (lib '("org" "ob" "ox" "ol" "org-node"
                                       "org-capture" "org-agenda"
                                       "org-gcal" "latex" "reftex" "cdlatex"
-                                      "consult" "helpful" "elisp-mode"
+                                      "consult" "elisp-mode"
                                       "notmuch" "elfeed" "simple"
                                       "expand-region" "embrace"
                                       "ace-window" "avy" "yasnippet"
                                       "magit" "modus-themes" "diff-hl"
-                                      "dired" "ibuffer" "pdf-tools"
-                                      "emacs-wm"))
+                                      "dired" "ibuffer" "pdf-tools"))
                          (with-demoted-errors "Error: %S" (load-library lib)))
                        (with-temp-buffer (org-mode))
                        (let ((elapsed (float-time (time-subtract (current-time)
@@ -196,43 +195,14 @@
 ;; * ORG: SPECIAL CASE
 ;;;################################################################
 
-;; (use-package org
-;;   :defer
-;;   :ensure `(org :host github :repo "karthink/org-mode" :branch "olp"
-;;                :remotes ("github"
-;;                          ("tecosaur" :repo "https://code.tecosaur.net/tec/org-mode.git/"
-;;                           :branch "dev")
-;;                          ("origin" :repo "https://git.savannah.gnu.org/git/emacs/org-mode.git"
-;;                           :branch "main"))))
-
 (use-package org
   :defer
-  :ensure `(org
-            :remotes ("tecosaur"
-                      :repo "https://git.tecosaur.net/tec/org-mode.git"
-                      :branch "dev")
-            :files (:defaults ("etc/styles/" "etc/styles/*" "doc/*.texi"))
-            :build t
-            :pre-build
-            (progn
-              (with-temp-file "org-version.el"
-               (require 'lisp-mnt)
-               (let ((version
-                      (with-temp-buffer
-                        (insert-file-contents "lisp/org.el")
-                        (lm-header "version")))
-                     (git-version
-                      (string-trim
-                       (with-temp-buffer
-                         (call-process "git" nil t nil "rev-parse" "--short" "HEAD")
-                         (buffer-string)))))
-                (insert
-                 (format "(defun org-release () \"The release version of Org.\" %S)\n" version)
-                 (format "(defun org-git-version () \"The truncate git commit hash of Org mode.\" %S)\n" git-version)
-                 "(provide 'org-version)\n")))
-              (require 'elpaca-menu-org)
-              (elpaca-menu-org--build))
-            :pin nil))
+  :ensure `(org :repo "https://git.savannah.gnu.org/git/emacs/org-mode.git"
+                :branch "main"
+                :remotes ("origin"
+                          ("github" :repo "karthink/org-mode" :branch "olp"))))
+
+(use-package compat :ensure t :defer)
 
 ;;;################################################################
 ;; * SETUP FILES

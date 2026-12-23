@@ -87,6 +87,11 @@
   (setq load-path-filter-function
         #'load-path-filter-cache-directory-files))
 
+(when (eq system-type 'android)
+  (let ((termuxpath "/data/data/com.termux/files/usr/bin"))
+    (setenv "PATH" (concat termuxpath ":" (getenv "PATH")))
+    (push termuxpath exec-path)))
+
 ;; * NATIVE-COMP
 
 ;; - Move eln files to a cache dir

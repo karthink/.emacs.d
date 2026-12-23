@@ -12,15 +12,15 @@
 ;;;################################################################
 ;; * PACKAGE MANAGEMENT
 ;;;################################################################
-(defvar elpaca-installer-version 0.11)
+(defvar elpaca-installer-version 0.12)
 (defvar elpaca-directory (expand-file-name "elpaca/" user-emacs-directory))
 (defvar elpaca-builds-directory (expand-file-name "builds/" elpaca-directory))
-(defvar elpaca-repos-directory (expand-file-name "repos/" elpaca-directory))
+(defvar elpaca-sources-directory (expand-file-name "repos/" elpaca-directory))
 (defvar elpaca-order '(elpaca :repo "https://github.com/progfolio/elpaca.git"
                               :ref nil :depth 1 :inherit ignore
                               :files (:defaults "elpaca-test.el" (:exclude "extensions"))
-                              :build (:not elpaca--activate-package)))
-(let* ((repo  (expand-file-name "elpaca/" elpaca-repos-directory))
+                              :build (:not elpaca-activate)))
+(let* ((repo  (expand-file-name "elpaca/" elpaca-sources-directory))
        (build (expand-file-name "elpaca/" elpaca-builds-directory))
        (order (cdr elpaca-order))
        (default-directory repo))
@@ -401,7 +401,7 @@
 ;; ** TRANSIENT
 ;;;----------------------------------------------------------------
 (use-package transient
-  :ensure (:host github :repo "magit/transient")
+  ;; :ensure (:host github :repo "magit/transient")
   :defines toggle-modes
   :bind (("<f8>"  . toggle-modes)
          ("C-c b" . toggle-modes))
@@ -475,7 +475,7 @@
                               (and (boundp 'org-appear-mode) (org-appear-mode 1)))
                             (font-lock-update)))
       ("oi" "Indent" org-indent-mode)
-      ("on" "Numbers" org-num-mode)
+      ("on" "Numbers" org-num-mode :if (lambda () (fboundp 'org-num-mode)))
       ("ol" "LaTeX" org-latex-preview-mode :if (lambda () (fboundp 'org-latex-preview-mode)))
       ("ow" "CAPF" my/toggle-writing-capf :if (lambda () (fboundp 'my/toggle-writing-capf)))]
 
